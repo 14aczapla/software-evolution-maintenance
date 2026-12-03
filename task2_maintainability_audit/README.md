@@ -6,6 +6,7 @@ with the recommended Python toolchain (lizard, radon, pylint, ruff, vulture,
 git log, Pydeps, Pyreverse, Import-linter).
 
 * **Report:** `REPORT_STAGE1.md` (read this first)
+* **Stage 2:** `REPORT_STAGE2.md` (hotspots, logical coupling, knowledge-loss risk)
 * **Data:** `output/*.csv` (+ `output/charts/`), tool raw outputs in `output/tools/`
 * **Scripts:** `scripts/*.py` (one script per metric group)
 
@@ -18,7 +19,7 @@ python -m venv .venv
 .venv\Scripts\python scripts\static_metrics.py --root zulip --scope zerver zproject zilencer analytics confirmation corporate
 .venv\Scripts\python scripts\evolution_metrics.py --root zulip --prefix zerver/ zproject/ zilencer/ analytics/ confirmation/ corporate/
 .venv\Scripts\python scripts\smells_aggregate.py --pylint output\pylint_raw.json --ruff output\ruff_raw.json --vulture output\vulture_raw.txt
-.venv\Scripts\python scripts\hotspots.py
+.venv\Scripts\python -I scripts\hotspots.py --root zulip
 .venv\Scripts\python scripts\charts.py
 .venv\Scripts\python scripts\toolchain_metrics.py
 .venv\Scripts\python scripts\toolchain_graphs.py
