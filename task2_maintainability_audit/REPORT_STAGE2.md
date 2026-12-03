@@ -58,7 +58,7 @@ Seven pairs exceed 70%; three have a direct import. The remaining four:
 | `checks.py` ↔ `tests/test_checks.py` | 14 | 93.3% / 100% | Expected: code and its tests. |
 | `webhooks/jira/view.py` ↔ `jira/tests.py` | 7 | 77.8% / 77.8% | Expected: code and its tests. |
 
-**`local.py` ↔ `s3.py`:** neither imports the other, but both subclass `ZulipUploadBackend` from `upload/base.py`. The dependency is therefore indirect: they are two implementations of one interface, and an interface change must be made in both. `base.py` co-changes with each of them in over 80% of commits. This is parallel change by design more than a hidden defect. Shared behaviour could move into the base class where the two implementations duplicate it (not verified here).
+**`local.py` ↔ `s3.py`:** neither imports the other, but both subclass `ZulipUploadBackend` from `upload/base.py`. The dependency is therefore indirect: they are two implementations of one interface, and an interface change must be made in both. `base.py` co-changes with each of them in over 80% of commits. This is parallel change by design more than a hidden defect. pylint's duplicate-code check reports no clone between the two files, so there is no copied code to move into the base class.
 
 **Below the threshold, worth watching:** `tornado/django_api.py` ↔ `tornado/views.py` (7 shared, 58% / 70%) communicate over HTTP (`/api/v1/events/internal`), a contract that imports cannot show.
 
@@ -99,11 +99,6 @@ The largest exposure is data import: one person leads four of these files plus `
 3. Logical coupling without imports is rare in production code: one pair at the 70% threshold.
 4. Knowledge loss is not an immediate threat; data import, billing and authentication need a second maintainer.
 
-## 6. Corrections to Stage 1
+## 6. Relation to Stage 1
 
-Stage 1 included the shallow-clone boundary commit, so these figures in `REPORT_STAGE1.md` and the Stage 1 CSVs are inflated:
-- per-file commit counts (by 1 for files present at the boundary);
-- 1,406,491 co-changed pairs (one commit of 1,675 files alone yields about 1.4 million);
-- the 140 pairs above 70%, and the single-author file count.
-
-The earlier Stage 2 script also treated `webhooks/*/tests.py` as product code, saved directly linked pairs as "hidden", and missed `from package import module` imports. These are fixed.
+Both stages exclude the shallow clone's boundary commit, apply `.mailmap` and do not follow renames. Stage 2 additionally ignores commits touching more than 30 files for co-change, and requires no direct import.

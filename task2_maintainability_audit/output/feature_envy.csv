@@ -1,0 +1,9 @@
+file,class,method,line,foreign_attrs,own_attrs,envied
+corporate/lib/stripe.py,BillingSession,get_billing_context_from_plan,2724,18,7,plan
+corporate/lib/stripe.py,BillingSession,do_change_schedule_after_free_trial,2376,9,3,plan
+corporate/lib/stripe.py,BillingSession,switch_plan_tier,3374,7,3,current_plan
+corporate/lib/stripe.py,BillingSession,build_renewal_invoice_item_parameters,3472,7,0,plan
+zerver/lib/logging_util.py,ZulipWebhookFormatter,format,227,6,0,record
+zerver/middleware.py,LogRequests,process_response,339,6,0,request
+corporate/lib/stripe.py,BillingSession,build_additional_licenses_invoice_item_parameters,3498,6,0,plan
+corporate/lib/stripe.py,BillingSession,update_free_trial_invoice_with_licenses,3964,6,2,plan

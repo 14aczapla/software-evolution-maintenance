@@ -32,11 +32,11 @@ def main():
         since = args[args.index("--since") + 1]
     prefixes = args[args.index("--prefix") + 1:] if "--prefix" in args else []
 
-    out = root.parent / "output"
+    out = Path(__file__).resolve().parent.parent / "output"
     out.mkdir(exist_ok=True)
 
-    fmt = PREFIX + "%H|%an|%ae|%cd"
-    cmd = ["git", "-C", str(root), "log", f"--since={since}", "--date=iso",
+    fmt = PREFIX + "%H|%aN|%aE|%cd"  # %aN/%aE apply .mailmap
+    cmd = ["git", "-C", str(root), "log", f"--since={since}", "--date=iso", "--no-renames",
            f"--pretty=format:{fmt}", "--numstat"]
     print("running git log ...")
     proc = subprocess.run(cmd, capture_output=True, text=True,
@@ -74,6 +74,12 @@ def main():
 
     print(f"total commits in window: {len(commits)}")
 
+    # A shallow clone's boundary commits "add" every file; they are not real changes.
+    shallow = root / ".git" / "shallow"
+    boundary = set(shallow.read_text().split()) if shallow.is_file() else set()
+    commits = [c for c in commits if c[0] not in boundary]
+    print(f"after dropping boundary commits: {len(commits)}")
+
     # ---- scope filter -----------------------------------------------------
     scoped = []
     for sha, author, email, date, files in commits:
@@ -89,20 +95,16 @@ def main():
     for sha, author, email, date, files in active:
         for f in set(files):
             churn[f] += 1
-    # re-scan for +/- lines (numstat per commit)
-    added = Counter()
-    deleted = Counter()
+    kept = {c[0] for c in commits}
+    sha = None
     for line in proc.stdout.splitlines():
-        parts = line.split("\t")
-        if len(parts) == 3 and parts[0] != "COMMIT|||":
-            try:
-                a, d = int(parts[0]), int(parts[1])
-            except ValueError:
-                continue
-            p = parts[2].strip()
-            if in_scope(p):
-                added[p] += a
-                deleted[p] += d
+        if line.startswith(PREFIX):
+            sha = line[len(PREFIX):].split("|", 1)[0]
+            continue
+        parts = line.split("	")
+        if sha in kept and len(parts) == 3 and parts[0] != "-" and in_scope(parts[2]):
+            added[parts[2]] += int(parts[0])
+            deleted[parts[2]] += int(parts[1])
     churn_rows = [{"file": f, "n_commits": n,
                    "lines_added": added.get(f, 0), "lines_deleted": deleted.get(f, 0)}
                   for f, n in churn.most_common()]

@@ -19,6 +19,7 @@ python -m venv .venv
 .venv\Scripts\python scripts\static_metrics.py --root zulip --scope zerver zproject zilencer analytics confirmation corporate
 .venv\Scripts\python scripts\evolution_metrics.py --root zulip --prefix zerver/ zproject/ zilencer/ analytics/ confirmation/ corporate/
 .venv\Scripts\python scripts\smells_aggregate.py --pylint output\pylint_raw.json --ruff output\ruff_raw.json --vulture output\vulture_raw.txt
+.venv\Scripts\python -I scripts\feature_envy.py --root zulip
 .venv\Scripts\python -I scripts\hotspots.py --root zulip
 .venv\Scripts\python scripts\charts.py
 .venv\Scripts\python scripts\toolchain_metrics.py
@@ -40,13 +41,14 @@ the PyDriller attempt, and is the slow step (PyDriller re-walks 10k commits).
 | `output/classes_metrics.csv` | LOC/methods/DIT/CBO per class |
 | `output/modules_coupling.csv` | per-module import graph |
 | `output/smells_pylint_top.csv`, `smells_ruff_top.csv`, `god_classes.csv`, `long_methods.csv`, `dead_code_candidates.csv` | smell tallies |
+| `output/feature_envy.csv` | Feature Envy candidates |
 | `output/churn_per_file.csv`, `author_activity.csv`, `cochange_pairs.csv`, `hidden_couples.csv`, `monthly_activity.csv`, `ownership_per_file.csv` | evolution metrics |
 | `output/hotspots.csv`, `bus_factor_risks.csv` | hotspot + bus-factor ranking |
 | `output/tools/*` | raw outputs of the recommended toolchain (radon, pygount, xenon, mccabe, pydeps/pyreverse DOT, import-linter) |
 
 ## Known limitations
 
-* Shallow clone: history only since 2024-11-15 (25 months).
+* Shallow clone: history only since 2024-11-15 (24 months). Its boundary commit is excluded from evolution metrics.
 * pylint/ruff ran without Zulip's runtime deps → 4,944 `import-error` pylint
   messages are environment artifacts, not code smells.
 * DIT/CBO are computed over the in-repo class graph only (external Django
