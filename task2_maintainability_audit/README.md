@@ -7,6 +7,8 @@ git log, Pydeps, Pyreverse, Import-linter).
 
 * **Report:** `REPORT_STAGE1.md` (read this first)
 * **Stage 2:** `REPORT_STAGE2.md` (hotspots, logical coupling, knowledge-loss risk)
+* **Stage 3:** `REPORT_STAGE3.md` (diagnostic cards, prioritization)
+* **Final report:** `final_report/main.tex` (LaTeX for Overleaf: zip the folder and use New Project → Upload Project)
 * **Data:** `output/*.csv` (+ `output/charts/`), tool raw outputs in `output/tools/`
 * **Scripts:** `scripts/*.py` (one script per metric group)
 
@@ -21,6 +23,7 @@ python -m venv .venv
 .venv\Scripts\python scripts\smells_aggregate.py --pylint output\pylint_raw.json --ruff output\ruff_raw.json --vulture output\vulture_raw.txt
 .venv\Scripts\python -I scripts\feature_envy.py --root zulip
 .venv\Scripts\python -I scripts\hotspots.py --root zulip
+.venv\Scripts\python -I scripts\stage3_evidence.py --root zulip
 .venv\Scripts\python scripts\charts.py
 .venv\Scripts\python scripts\toolchain_metrics.py
 .venv\Scripts\python scripts\toolchain_graphs.py

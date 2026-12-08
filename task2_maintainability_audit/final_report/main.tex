@@ -1,0 +1,211 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{booktabs,tabularx,graphicx,float,enumitem,xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcommand{\f}[1]{\texttt{#1}}
+\setlist{nosep,leftmargin=*}
+
+% tabularx must be called as \tabularx/\endtabularx inside a new environment
+\newenvironment{card}[1]{%
+  \subsection{#1}\tabularx{\linewidth}{@{}p{2.6cm}L@{}}\toprule}%
+  {\bottomrule\endtabularx}
+
+\title{System Maintainability Audit \& Refactoring Plan:\\ Zulip (Python)}
+\author{Group SEM-1}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\section{Executive Summary}
+
+\textbf{Maintainability rating: 3 / 5 (moderate).}
+
+Most of Zulip is in good shape. The median function has cyclomatic complexity 1 and cognitive complexity 0. Zulip's CI enforces 100\% backend line coverage for almost every file, and changes are spread over 246 contributors. The rating is pulled down by a short tail of extreme code that changes often:
+\begin{itemize}
+  \item \f{apply\_event} in \f{zerver/lib/events.py} has cognitive complexity 955 and its file changed in 97 commits.
+  \item \f{BillingSession} in \f{corporate/lib/stripe.py} is a God class of 3,603 lines and 102 methods, in the most-changed hotspot (113 commits).
+  \item The \f{zerver} core is one tightly coupled block: 524 cyclic-import messages and 105 import chains that break three layering contracts.
+\end{itemize}
+No frequently changed core file depends on a single developer who has left. Data import, billing and authentication each depend heavily on one active person.
+
+The recommended order is \f{events.py}, \f{stripe.py}, \f{registration.py}, \f{backends.py}, then \f{import\_realm.py} after it gets better tests (Section~\ref{sec:roadmap}).
+
+\section{Methodology and Setup}
+
+\begin{tabularx}{\linewidth}{@{}p{3.6cm}L@{}}
+\toprule
+Repository & \url{https://github.com/zulip/zulip}, branch \f{main} \\
+Analysed commit & \f{0d59088} (2026-11-14) \\
+Commit range & 2024-11-15 to 2026-11-14 (24 months, 10,690 commits; 3,069 touch in-scope Python) \\
+Scope & \f{zerver}, \f{zproject}, \f{zilencer}, \f{analytics}, \f{confirmation}, \f{corporate} \\
+Size & 1,973 Python files, 329,889 SLOC, 13,384 functions, 2,920 classes \\
+Audit code and data & \url{https://github.com/14aczapla/software-evolution-maintenance}, folder \f{task2\_maintainability\_audit} \\
+\bottomrule
+\end{tabularx}
+
+\subsection*{Tools}
+\begin{tabularx}{\linewidth}{@{}p{4.2cm}L@{}}
+\toprule
+Purpose & Tool and configuration \\
+\midrule
+Size & radon raw, pygount; SLOC via Python \f{tokenize} \\
+Complexity & lizard 1.26 with \f{-Ecognitive}; radon cc / hal; xenon; flake8-mccabe \\
+Coupling, dependencies & pydeps, pyreverse, import-linter (3 forbidden contracts); DIT/CBO by an AST script over in-repo classes \\
+Smells & pylint 4 (default rules plus duplicate-code), ruff, vulture; Feature Envy by an AST script \\
+Evolution & \f{git log} on a clone made with \f{--shallow-since=2024-11-15}; boundary commit excluded, \f{.mailmap} applied, renames not followed \\
+\bottomrule
+\end{tabularx}
+
+\subsection*{Thresholds}
+\begin{itemize}
+  \item \textbf{God class:} at least 400 LOC and 12 methods.
+  \item \textbf{Long method:} at least 80 LOC or cognitive complexity 40.
+  \item \textbf{Hotspot score:} min-max(log commits) $\times$ min-max(complexity), averaged over max cognitive, summed cognitive and SLOC. Tests and migrations are excluded.
+  \item \textbf{Logical coupling:} over 70\% shared commits in both directions, at least 5 shared, no import either way. Commits touching more than 30 files are ignored.
+  \item \textbf{Bus factor 1:} one author has at least 80\% of a file's commits. \textbf{Inactive:} no commit in the last 6 months.
+\end{itemize}
+
+\subsection*{Limitations}
+pylint ran without Zulip's runtime dependencies, so 4,944 \f{import-error} messages are environment artefacts. Test coverage comes from Zulip's own coverage-enforcement configuration, not from running the suite, which needs PostgreSQL. Ownership counts commits, not surviving lines.
+
+\section{Data Visualisations}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\linewidth]{figures/hotspot_matrix.png}
+  \caption{Hotspot matrix: change frequency (commits, 24 months) against maximum cognitive complexity per file. Point size is SLOC. Labelled points are the top five hotspots.}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\linewidth]{figures/smell_distribution.png}
+  \caption{Most frequent pylint message categories. \f{import-error} is an analysis artefact, and the docstring categories are style issues.}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}lrl@{}}
+\toprule
+Smell & Count & Severity \\
+\midrule
+Cyclic import & 524 & high \\
+God class (product code) & 9 & high \\
+Long method (product code) & 156 & high \\
+Duplicated code & 783 & medium \\
+Too many locals / arguments & 426 / 327 & medium \\
+Feature Envy & 8 & medium \\
+Dead code (unverified candidates) & 255 & low \\
+\bottomrule
+\end{tabular}
+\caption{Design-relevant smells. Severity is our judgement of the effect on change cost.}
+\end{table}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}rlrrrrr@{}}
+\toprule
+\# & File & SLOC & Commits & Max cog. & Sum cog. & Score \\
+\midrule
+1 & \f{zerver/lib/events.py} & 1,810 & 97 & 955 & 1,161 & 0.74 \\
+2 & \f{corporate/lib/stripe.py} & 4,931 & 113 & 50 & 858 & 0.58 \\
+3 & \f{zproject/backends.py} & 3,278 & 62 & 40 & 547 & 0.33 \\
+4 & \f{zerver/lib/import\_realm.py} & 2,031 & 69 & 107 & 416 & 0.25 \\
+5 & \f{zerver/views/registration.py} & 1,633 & 76 & 181 & 363 & 0.25 \\
+\bottomrule
+\end{tabular}
+\caption{Top five hotspots (Task 2.1).}
+\end{table}
+
+\paragraph{Logical coupling (Task 2.2).} Seven file pairs exceed 70\% shared commits. Three import each other and three are code with its own tests. The one remaining production pair is \f{upload/local.py} and \f{upload/s3.py} (19 shared commits, 90.5\% / 76.0\%). Both implement \f{ZulipUploadBackend}, so an interface change has to be repeated in each. pylint finds no copied code between them.
+
+\paragraph{Knowledge loss (Task 2.3).} Of 76 complex core files, three have bus factor 1. Only one of those has an inactive author, and that file has a single commit in the window. One person leads five data-import files (52--80\%), and billing and authentication each have an owner with over 50\% of commits.
+
+\section{Diagnostic Cards}
+
+Evidence for the risk rows: Zulip's \f{tools/test-backend} fails CI when a file drops below 100\% line coverage, unless the file is on its exemption list. ``Fix commits'' have a subject matching \emph{fix}, \emph{bug}, \emph{regression} or \emph{crash}.
+
+\begin{card}{Issue 1: \f{events.py} --- one dispatcher for every event}
+Symptoms & \f{apply\_event}: 857 LOC, CCN 368, cognitive 955, 11 parameters. \f{fetch\_initial\_state\_data}: 557 LOC, CCN 124, cognitive 172, 19 parameters. 97 commits, 25 authors. \\ \midrule
+Root cause & Open/Closed violation: an \f{if/elif} chain over about 48 event types, extended by every feature. The same state is built a second time in \f{fetch\_initial\_state\_data}, and both mutate an untyped \f{dict}. \\ \midrule
+Refactoring & Replace Conditional with Polymorphism (handler registry by event type, one module per domain). Move each domain's initial-state fetch next to its handler. Introduce Parameter Object for the client flags. Migrate branch by branch. \\ \midrule
+Risk & \textbf{Low.} Coverage enforced; 85\% of commits also change tests; 159 tests in \f{test\_events.py}. \\
+\end{card}
+
+\begin{card}{Issue 2: \f{stripe.py} --- God class \f{BillingSession}}
+Symptoms & 3,603 LOC, 102 methods, CBO 44. File: 4,931 SLOC, 113 commits, Halstead effort 478,271 (highest). 9 long methods, 6 Feature Envy methods. 18\% fix commits. \\ \midrule
+Root cause & Single Responsibility violation: Stripe calls, plan lifecycle, license ledger, invoicing, page context and support in one class. Subclasses only vary the customer type, and the base class checks its own subclass with \f{isinstance}. \\ \midrule
+Refactoring & Extract Class (\f{InvoiceService}, \f{PlanLifecycle}, \f{LicenseLedgerService}, \f{SupportActions}) using composition. Move the Feature Envy methods to \f{CustomerPlan}. Replace the type check with an overridable method. \\ \midrule
+Risk & \textbf{Medium-high.} Coverage enforced but 99 \f{nocoverage} pragmas; 55\% test co-change; one owner with 54\% of commits; errors cost money. \\
+\end{card}
+
+\begin{card}{Issue 3: \f{registration.py} --- many flows in one view}
+Symptoms & \f{registration\_helper}: 480 LOC, CCN 82, cognitive 181, 11 parameters. File: 76 commits, 19 in the last 6 months (most active), 6 long methods. \\ \midrule
+Root cause & One view handles realm creation, signup, invites, Slack import, LDAP and license checks. Flows are told apart by flags and nullable variables, and import state is an untyped dict. \\ \midrule
+Refactoring & Extract Class per flow (\f{RealmCreationFlow}, \f{UserSignupFlow}, \f{SlackImportFlow}). Replace the metadata dict with a typed dataclass. \\ \midrule
+Risk & \textbf{Low-medium.} Coverage enforced; 157 tests in \f{test\_signup.py}; security-sensitive, so behaviour must stay identical. \\
+\end{card}
+
+\begin{card}{Issue 4: \f{backends.py} --- all authentication methods in one module}
+Symptoms & 3,278 SLOC, 41 classes, 62 commits. God class \f{SAMLAuthBackend} (500 LOC). 13\% fix commits; one owner with 52\%. \\ \midrule
+Root cause & Low module cohesion: unrelated backends (email, LDAP, social, SAML, OpenID Connect, remote user) share one file. Functions are only moderately complex. \\ \midrule
+Refactoring & Split Module into a \f{zproject/backends/} package, one module per family plus a shared base. Re-export old names so Django settings keep working. Extract SAML request/response handling. \\ \midrule
+Risk & \textbf{Low.} Moves keep behaviour; coverage enforced; 338 tests in \f{test\_auth\_backends.py}. \\
+\end{card}
+
+\begin{card}{Issue 5: \f{import\_realm.py} --- order-dependent pipeline}
+Symptoms & \f{do\_import\_realm}: 593 LOC, CCN 81, cognitive 107. 69 commits; CBO 55 for its destination classes; changes with \f{export.py} in 16 commits. \\ \midrule
+Root cause & Tables must be imported in a fixed order known only from comments. Steps share a mutable \f{data} dict and module-level ID maps. Schema knowledge is duplicated with \f{export.py}. \\ \midrule
+Refactoring & Replace Method with Method Object: an \f{ImportContext} with explicit, ordered steps. Encapsulate the global ID maps. Later, derive the order from model metadata shared with export. \\ \midrule
+Risk & \textbf{High.} File exempt from the coverage rule; 43 tests in \f{test\_import\_export.py}; bugs can corrupt imported organisations. Add characterisation tests first. \\
+\end{card}
+
+\section{Prioritised Roadmap}\label{sec:roadmap}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}rlrrrlll@{}}
+\toprule
+\# & File & Commits & Last 6 mo. & Fixes & Coverage & Impact & Risk \\
+\midrule
+1 & \f{events.py} & 97 & 8 & 4\% & enforced & high & low \\
+2 & \f{stripe.py} & 113 & 16 & 18\% & enforced, 99 pragmas & high & medium-high \\
+3 & \f{registration.py} & 76 & 19 & 11\% & enforced & medium-high & low-medium \\
+4 & \f{backends.py} & 62 & 11 & 13\% & enforced & medium & low \\
+5 & \f{import\_realm.py} & 69 & 11 & 12\% & not enforced & medium & high \\
+\bottomrule
+\end{tabular}
+\caption{Ranking by impact (churn, recent churn, fix ratio) against cost and risk (coverage, test co-change, size).}
+\end{table}
+
+\paragraph{Why this order.} \f{events.py} receives every new feature and is the most complex code, yet its tests are the strongest, so it gives the most value per unit of risk. \f{stripe.py} slows the team most (most commits, highest fix ratio), but its higher risk calls for smaller steps. \f{registration.py} is currently the most active file. \f{backends.py} is mostly an organisation problem: cheap but with less payoff. \f{import\_realm.py} needs tests before it can be changed safely.
+
+\subsection*{Quick wins (low risk, immediate value)}
+\begin{enumerate}
+  \item \f{backends.py}: move each authentication family into its own module, with re-exports.
+  \item \f{events.py}: introduce the handler registry and move the simplest event types (drafts, saved snippets, navigation views) first.
+  \item \f{stripe.py}: move the six Feature Envy methods onto \f{CustomerPlan}.
+  \item \f{import\_realm.py}: add export--import round-trip characterisation tests.
+  \item Process: name a second reviewer for data import, billing and authentication.
+\end{enumerate}
+
+\subsection*{Strategic refactoring (long term)}
+\begin{enumerate}
+  \item Finish the \f{events.py} registry and co-locate initial-state fetching with each handler.
+  \item Decompose \f{BillingSession} into services, one release at a time.
+  \item Split \f{registration\_helper} into explicit flows with typed import metadata.
+  \item Rebuild \f{import\_realm} as an ordered pipeline over an \f{ImportContext}.
+  \item Restore layering: remove the \f{zerver.lib} $\rightarrow$ \f{zerver.actions} imports and enforce the contracts with import-linter in CI.
+\end{enumerate}
+
+\appendix
+\section{Detailed stage reports}
+The repository linked in Section 2 contains \f{REPORT\_STAGE1.md} (data collection), \f{REPORT\_STAGE2.md} (hotspots, coupling, ownership), \f{REPORT\_STAGE3.md} (full diagnostic cards) and all scripts and CSV outputs.
+
+\end{document}

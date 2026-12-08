@@ -29,7 +29,17 @@ Each score is min-max(log commits) × min-max(complexity). Three complexity meas
 **How stable is this?**
 - Ranks 1 and 2 are clear.
 - Ranks 4 and 5 are close to `export.py` (0.24), `markdown/__init__.py` (0.23) and `message_send.py` (0.22).
-- With maximum cognitive complexity alone, the top 5 is `events.py`, `registration.py`, `import_realm.py`, `message_send.py`, `views/realm.py`. This matches the Stage 1 list.
+- With maximum cognitive complexity alone, the top 5 is `events.py`, `registration.py`, `import_realm.py`, `message_send.py`, `views/realm.py`. These files hold the five most complex functions in the Stage 1 table (§2 of `REPORT_STAGE1.md`), apart from `message_send.py`.
+
+### Smells in the top 5
+
+| File | Longest / most complex function (LOC, CCN, cognitive) | Other smells |
+|---|---|---|
+| `events.py` | `apply_event` (857, 368, 955); `fetch_initial_state_data` (557, 124, 172) | 3 long methods; 11 too-many-nested-blocks |
+| `stripe.py` | `do_update_plan` (159, 27, 48) | God class `BillingSession` (3,603 LOC, 102 methods, CBO 44); 9 long methods; 6 Feature Envy; 99 `nocoverage` pragmas |
+| `backends.py` | `social_associate_user_helper` (108, 23, 40) | 41 classes in one module; god class `SAMLAuthBackend` (500 LOC); 26 unused arguments |
+| `import_realm.py` | `do_import_realm` (593, 81, 107) | 3 long methods; CBO 55 for its `S3Destination`/`LocalDestination` |
+| `registration.py` | `registration_helper` (480, 82, 181) | 6 long methods; 11 parameters; 4 too-many-return-statements |
 
 ### Root causes
 

@@ -1,0 +1,6 @@
+file,enforced_full_coverage,nocoverage_pragmas,main_test_file,test_file_loc,test_functions,commits,commits_with_tests,fix_commits,recent_commits,fix_ratio,test_cochange_ratio
+zerver/lib/events.py,True,3,zerver/tests/test_events.py,5961,159,97,82,4,8,0.04,0.85
+corporate/lib/stripe.py,True,99,corporate/tests/test_stripe.py,4510,73,113,62,20,16,0.18,0.55
+zproject/backends.py,True,13,zerver/tests/test_auth_backends.py,10555,338,62,40,8,11,0.13,0.65
+zerver/lib/import_realm.py,False,0,zerver/tests/test_import_export.py,3949,43,69,44,8,11,0.12,0.64
+zerver/views/registration.py,True,3,zerver/tests/test_signup.py,4175,157,76,47,8,19,0.11,0.62
