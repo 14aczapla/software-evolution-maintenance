@@ -1,7 +1,7 @@
-# Maintainability Audit — Stage 3: Zulip
+# Maintainability audit, Stage 3: Zulip
 
 **Repo:** `zulip/zulip` at `0d59088` (2026-11-14), history since 2024-11-15.
-**Script:** `scripts/stage3_evidence.py --root <clone>` · **Data:** `output/stage3_evidence.csv`, plus the Stage 1–2 CSVs.
+**Script:** `scripts/stage3_evidence.py --root <clone>` · **Data:** `output/stage3_evidence.csv`, plus the Stage 1 and 2 CSVs.
 
 The five issues are the Stage 2 hotspots.
 
@@ -12,17 +12,17 @@ The five issues are the Stage 2 hotspots.
 | `events.py` | yes | 3 | `test_events.py` (159) | 97 | 82 (85%) | 4 (4%) | 8 |
 | `stripe.py` | yes | 99 | `corporate/tests/test_stripe.py` (73) | 113 | 62 (55%) | 20 (18%) | 16 |
 | `backends.py` | yes | 13 | `test_auth_backends.py` (338) | 62 | 40 (65%) | 8 (13%) | 11 |
-| `import_realm.py` | **no** | 0 | `test_import_export.py` (43) | 69 | 44 (64%) | 8 (12%) | 11 |
+| `import_realm.py` | no | 0 | `test_import_export.py` (43) | 69 | 44 (64%) | 8 (12%) | 11 |
 | `registration.py` | yes | 3 | `test_signup.py` (157) | 76 | 47 (62%) | 8 (11%) | 19 |
 
-- **Full coverage enforced.** Zulip's `tools/test-backend` fails CI if any backend file loses 100% line coverage, unless the file is on its `not_yet_fully_covered` list. `import_realm.py` is on that list.
-- **`nocoverage` pragmas** exclude lines from that check, so many pragmas mean less real coverage.
-- **Fix commits** have a subject matching `fix`, `bug`, `regression` or `crash`. This is a heuristic for how often changes go wrong.
-- **Limit:** coverage was not measured by running the tests. The suite needs PostgreSQL and Zulip's provisioning, which this Windows setup lacks. Line coverage also says nothing about how well branches are tested.
+- Full coverage enforced: Zulip's `tools/test-backend` fails CI if any backend file loses 100% line coverage, unless the file is on its `not_yet_fully_covered` list. `import_realm.py` is on that list.
+- `nocoverage` pragmas exclude lines from that check, so many pragmas mean less real coverage.
+- Fix commits have a subject matching `fix`, `bug`, `regression` or `crash`. This is a heuristic for how often changes go wrong.
+- Coverage was not measured by running the tests. The suite needs PostgreSQL and Zulip's provisioning, which this Windows setup lacks. Line coverage also says nothing about how well branches are tested.
 
-## 2. Task 3.1 and 3.2 — Diagnostic cards
+## 2. Tasks 3.1 and 3.2: diagnostic cards
 
-### Issue 1: `zerver/lib/events.py` — one dispatcher for every event
+### Issue 1: `zerver/lib/events.py`, one dispatcher for every event
 
 **Symptoms**
 - `apply_event`: 857 LOC, CCN 368, cognitive 955, 11 parameters. That is about 60 times the common cognitive limit of 15.
@@ -44,7 +44,7 @@ The five issues are the Stage 2 hotspots.
 
 **Risk: low.** Coverage is enforced, 85% of commits also change tests, and `test_events.py` checks each event against its schema. The change is large but mechanical.
 
-### Issue 2: `corporate/lib/stripe.py` — God class `BillingSession`
+### Issue 2: `corporate/lib/stripe.py`, God class `BillingSession`
 
 **Symptoms**
 - File: 4,931 SLOC, 113 commits (highest of the five), hotspot rank 2, Halstead effort 478,271 (highest in the product).
@@ -66,7 +66,7 @@ The five issues are the Stage 2 hotspots.
 
 **Risk: medium-high.** Coverage is enforced, but 99 pragmas exclude lines from it, and only 55% of commits change tests. Billing errors cost money. One person made 54% of the commits. Extract one service at a time, each in its own release.
 
-### Issue 3: `zerver/views/registration.py` — many flows in one function
+### Issue 3: `zerver/views/registration.py`, many flows in one function
 
 **Symptoms**
 - `registration_helper`: 480 LOC, CCN 82, cognitive 181 (second-highest in the product), 11 parameters.
@@ -83,7 +83,7 @@ The five issues are the Stage 2 hotspots.
 
 **Risk: low-medium.** Coverage is enforced and `test_signup.py` has 157 tests. Sign-up is security-relevant, so keep behaviour identical and review each step.
 
-### Issue 4: `zproject/backends.py` — every authentication method in one module
+### Issue 4: `zproject/backends.py`, every authentication method in one module
 
 **Symptoms**
 - 3,278 SLOC, 41 classes, 181 functions, 62 commits, hotspot rank 3.
@@ -101,13 +101,13 @@ The five issues are the Stage 2 hotspots.
 
 **Risk: low.** Moving classes keeps behaviour, coverage is enforced and `test_auth_backends.py` has 338 tests. Django settings refer to backends by import path, so the re-exports must stay.
 
-### Issue 5: `zerver/lib/import_realm.py` — order-dependent import pipeline
+### Issue 5: `zerver/lib/import_realm.py`, order-dependent import pipeline
 
 **Symptoms**
 - `do_import_realm`: 593 LOC, CCN 81, cognitive 107.
 - File: 2,031 SLOC, 69 commits, 3 long methods; CBO 55 for `S3Destination`/`LocalDestination`.
 - Co-changes with `export.py` in 16 commits.
-- **Not covered by Zulip's 100% coverage rule.**
+- Exempt from Zulip's 100% coverage rule.
 
 **Root causes**
 - **Temporal coupling inside the function.** Tables must be imported in a fixed order because of foreign keys. The order is explained only in comments.
@@ -121,7 +121,7 @@ The five issues are the Stage 2 hotspots.
 
 **Risk: high.** Coverage is not enforced and the main test file has only 43 tests, yet bugs can corrupt imported organisations. First add characterisation tests (export, import, compare), and then refactor.
 
-## 3. Task 3.3 — Prioritization
+## 3. Task 3.3: prioritization
 
 | File | Commits | Last 6 months | Fix ratio | Coverage | Test co-change | Owner share | Impact | Risk |
 |---|---|---|---|---|---|---|---|---|
@@ -129,10 +129,10 @@ The five issues are the Stage 2 hotspots.
 | `stripe.py` | 113 | 16 | 18% | enforced, 99 pragmas | 55% | 54% | high | medium-high |
 | `registration.py` | 76 | 19 | 11% | enforced | 62% | 36% | medium-high | low-medium |
 | `backends.py` | 62 | 11 | 13% | enforced | 65% | 52% | medium | low |
-| `import_realm.py` | 69 | 11 | 12% | **not enforced** | 64% | 30% | medium | high |
+| `import_realm.py` | 69 | 11 | 12% | not enforced | 64% | 30% | medium | high |
 
-1. **`events.py`.** Every new feature lands in it, and it is by far the most complex code. Tests are the strongest of the five, so the gain per unit of risk is highest.
-2. **`stripe.py`.** Most commits and the highest fix ratio: it slows billing work the most. It is second only because the risk is higher (pragmas, money, one main owner), so it needs smaller steps.
-3. **`registration.py`.** Currently the most active file, and the second most complex function. Well tested.
-4. **`backends.py`.** Its problem is mostly organisation. The split is cheap and safe, so it fits as a quick win, but the payoff is smaller.
-5. **`import_realm.py`.** Changes less, and imports run rarely. Missing coverage makes refactoring risky now; add tests first.
+1. `events.py`. Every new feature lands in it, and it is by far the most complex code. Tests are the strongest of the five, so the gain per unit of risk is highest.
+2. `stripe.py`. Most commits and the highest fix ratio: it slows billing work the most. It is second only because the risk is higher (pragmas, money, one main owner), so it needs smaller steps.
+3. `registration.py`. Currently the most active file, and the second most complex function. Well tested.
+4. `backends.py`. Its problem is mostly organisation. The split is cheap and safe, so it fits as a quick win, but the payoff is smaller.
+5. `import_realm.py`. Changes less, and imports run rarely. Missing coverage makes refactoring risky now; add tests first.

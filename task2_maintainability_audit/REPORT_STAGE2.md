@@ -1,32 +1,32 @@
-# Maintainability Audit — Stage 2: Zulip
+# Maintainability audit, Stage 2: Zulip
 
 **Repo:** `zulip/zulip` at `0d59088` (2026-11-14), history since 2024-11-15.
 **Script:** `scripts/hotspots.py --root <clone>` · **Data:** `output/hotspots.csv`, `hidden_couples.csv`, `bus_factor_risks.csv`.
 
 ## 1. Method
 
-- **Product code** excludes tests and migrations.
-- **History:** 10,690 commits. The shallow clone's boundary commit is excluded: it appears to add 1,675 in-scope files at once.
-- **Authors** are normalised with the repository's `.mailmap`. Renames are not followed.
-- **Complexity** comes from Stage 1 (`functions_complexity.csv`, `files_size.csv`).
+- Product code excludes tests and migrations.
+- History: 10,690 commits. The shallow clone's boundary commit is excluded: it appears to add 1,675 in-scope files at once.
+- Authors are normalised with the repository's `.mailmap`. Renames are not followed.
+- Complexity comes from Stage 1 (`functions_complexity.csv`, `files_size.csv`).
 
-## 2. Task 2.1 — Hotspots
+## 2. Task 2.1: hotspots
 
 Each score is min-max(log commits) × min-max(complexity). Three complexity measures are used, because each alone is biased: maximum cognitive complexity favours one huge function, while summed cognitive complexity and SLOC favour large files. The ranking uses the mean of the three scores.
 
 | Rank | File | SLOC | Commits | Max cog. | Sum cog. | max / sum / SLOC scores | Mean |
 |---|---|---|---|---|---|---|---|
-| 1 | `zerver/lib/events.py` | 1,810 | 97 | 955 | 1,161 | 0.93 / 0.93 / 0.34 | **0.74** |
-| 2 | `corporate/lib/stripe.py` | 4,931 | 113 | 50 | 858 | 0.05 / 0.71 / 0.97 | **0.58** |
-| 3 | `zproject/backends.py` | 3,278 | 62 | 40 | 547 | 0.04 / 0.40 / 0.56 | **0.33** |
-| 4 | `zerver/lib/import_realm.py` | 2,031 | 69 | 107 | 416 | 0.10 / 0.31 / 0.36 | **0.25** |
-| 5 | `zerver/views/registration.py` | 1,633 | 76 | 181 | 363 | 0.17 / 0.28 / 0.29 | **0.25** |
+| 1 | `zerver/lib/events.py` | 1,810 | 97 | 955 | 1,161 | 0.93 / 0.93 / 0.34 | 0.74 |
+| 2 | `corporate/lib/stripe.py` | 4,931 | 113 | 50 | 858 | 0.05 / 0.71 / 0.97 | 0.58 |
+| 3 | `zproject/backends.py` | 3,278 | 62 | 40 | 547 | 0.04 / 0.40 / 0.56 | 0.33 |
+| 4 | `zerver/lib/import_realm.py` | 2,031 | 69 | 107 | 416 | 0.10 / 0.31 / 0.36 | 0.25 |
+| 5 | `zerver/views/registration.py` | 1,633 | 76 | 181 | 363 | 0.17 / 0.28 / 0.29 | 0.25 |
 
 ![Hotspot matrix](output/charts/hotspot_matrix.png)
 
 *The chart plots maximum cognitive complexity only; labelled points are the top 5 by mean score.*
 
-**How stable is this?**
+### How stable the ranking is
 - Ranks 1 and 2 are clear.
 - Ranks 4 and 5 are close to `export.py` (0.24), `markdown/__init__.py` (0.23) and `message_send.py` (0.22).
 - With maximum cognitive complexity alone, the top 5 is `events.py`, `registration.py`, `import_realm.py`, `message_send.py`, `views/realm.py`. These files hold the five most complex functions in the Stage 1 table (§2 of `REPORT_STAGE1.md`), apart from `message_send.py`.
@@ -53,54 +53,54 @@ Based on sampled code, structural counts and recent commit subjects, not a full 
 | `import_realm.py` | A long order-dependent pipeline passes a mutable `data` dict and module-level ID maps between steps. |
 | `registration.py` | `registration_helper` mixes realm creation, signup, invites, Slack import, LDAP and license checks, separated by flags and nullable variables. |
 
-**Shared cause:** new features are added by extending a central module or function.
+All five share one cause: new features are added by extending a central module or function.
 
-## 3. Task 2.2 — Logical coupling
+## 3. Task 2.2: logical coupling
 
-Criteria: more than 70% shared commits **in both directions**, at least 5 shared commits, and no import in either direction. Commits touching more than 30 files are ignored here. Imports are read from the AST of both files.
+Criteria: more than 70% shared commits in both directions, at least 5 shared commits, and no import in either direction. Commits touching more than 30 files are ignored here. Imports are read from the AST of both files.
 
 Seven pairs exceed 70%; three have a direct import. The remaining four:
 
 | Pair | Shared | Share A / B | Interpretation |
 |---|---|---|---|
-| `upload/local.py` ↔ `upload/s3.py` | 19 | 90.5% / 76.0% | **The one production-code couple.** |
+| `upload/local.py` ↔ `upload/s3.py` | 19 | 90.5% / 76.0% | The only pair in production code. |
 | `webhooks/gitlab/view.py` ↔ `gitlab/tests.py` | 18 | 72% / 72% | Expected: code and its tests. |
 | `checks.py` ↔ `tests/test_checks.py` | 14 | 93.3% / 100% | Expected: code and its tests. |
 | `webhooks/jira/view.py` ↔ `jira/tests.py` | 7 | 77.8% / 77.8% | Expected: code and its tests. |
 
-**`local.py` ↔ `s3.py`:** neither imports the other, but both subclass `ZulipUploadBackend` from `upload/base.py`. The dependency is therefore indirect: they are two implementations of one interface, and an interface change must be made in both. `base.py` co-changes with each of them in over 80% of commits. This is parallel change by design more than a hidden defect. pylint's duplicate-code check reports no clone between the two files, so there is no copied code to move into the base class.
+`local.py` and `s3.py`: neither imports the other, but both subclass `ZulipUploadBackend` from `upload/base.py`. The dependency is therefore indirect: they are two implementations of one interface, and an interface change must be made in both. `base.py` co-changes with each of them in over 80% of commits. This is parallel change by design more than a hidden defect. pylint's duplicate-code check reports no clone between the two files, so there is no copied code to move into the base class.
 
-**Below the threshold, worth watching:** `tornado/django_api.py` ↔ `tornado/views.py` (7 shared, 58% / 70%) communicate over HTTP (`/api/v1/events/internal`), a contract that imports cannot show.
+Just below the threshold, `tornado/django_api.py` ↔ `tornado/views.py` (7 shared, 58% / 70%) communicate over HTTP (`/api/v1/events/internal`), a contract that imports cannot show.
 
-**Limits:** only `.py` files are analysed, so coupling to JavaScript or `zulip.yaml` is not covered. Calls made through dependency injection or string references are not detected.
+Limits: only `.py` files are analysed, so coupling to JavaScript or `zulip.yaml` is not covered. Calls made through dependency injection or string references are not detected.
 
-## 4. Task 2.3 — Knowledge-loss risk
+## 4. Task 2.3: knowledge-loss risk
 
-- **Core file:** top 10% of product files by summed cognitive complexity (76 files).
-- **Bus factor 1:** one author, or one author with at least 80% of the file's commits.
-- **Inactive:** no commit anywhere in the repository since 2026-05-14 (6 months before the audited commit).
+- Core file: top 10% of product files by summed cognitive complexity (76 files).
+- Bus factor 1: one author, or one author with at least 80% of the file's commits.
+- Inactive: no commit anywhere in the repository since 2026-05-14 (6 months before the audited commit).
 
 ### Bus factor 1
 
 | File | Top author (share) | Commits | Last active | Risk |
 |---|---|---|---|---|
-| `lib/markdown/api_arguments_table_generator.py` | Sachin Kumar (100%) | 1 | 2026-04-26, **inactive** | Single author has left; documentation tooling, rarely changed. |
+| `lib/markdown/api_arguments_table_generator.py` | Sachin Kumar (100%) | 1 | 2026-04-26, inactive | Single author has left; documentation tooling, rarely changed. |
 | `data_import/microsoft_teams.py` | PieterCK (80%) | 25 | 2026-10-21 | Active owner; knowledge concentrated. |
 | `webhooks/gong/view.py` | Sathwik Shetty (83%) | 6 | 2026-08-06 | Isolated integration. |
 
-**Finding:** no frequently changed core component is both bus factor 1 and abandoned. The only file matching both conditions has a single commit in the window.
+No frequently changed core component is both bus factor 1 and abandoned. The only file matching both conditions has a single commit in the window.
 
-### Concentration watch list (top author 50–80%, all active)
+### Concentration watch list (top author 50 to 80%, all active)
 
 | Area | Files | Owner (share) |
 |---|---|---|
-| Data import | `slack.py`, `mattermost.py`, `import_util.py`, `slack_message_conversion.py` | PieterCK (52–75%) |
-| Billing | `corporate/lib/stripe.py`, `support.py`, `views/support.py` | Lauryn Menard (52–67%) |
-| Authentication | `zproject/backends.py`, `lib/scim.py` | Mateusz Mandera (50–52%) |
+| Data import | `slack.py`, `mattermost.py`, `import_util.py`, `slack_message_conversion.py` | PieterCK (52 to 75%) |
+| Billing | `corporate/lib/stripe.py`, `support.py`, `views/support.py` | Lauryn Menard (52 to 67%) |
+| Authentication | `zproject/backends.py`, `lib/scim.py` | Mateusz Mandera (50 to 52%) |
 
 The largest exposure is data import: one person leads four of these files plus `microsoft_teams.py`. `stripe.py` and `backends.py` are also hotspots #2 and #3.
 
-**Limits:** ownership is measured by commit count over about two years, not by surviving lines. Older authorship is invisible. "Inactive" means no commits, not that the person is unavailable.
+Limits: ownership is measured by commit count over about two years, not by surviving lines. Older authorship is invisible. "Inactive" means no commits, not that the person is unavailable.
 
 ## 5. Conclusions
 
