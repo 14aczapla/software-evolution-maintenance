@@ -67,7 +67,7 @@ Severity is our judgement of the effect on change cost, not a tool output.
 | Medium | Duplicated code | 783 | fixes must be repeated |
 | Medium | Too many locals / arguments | 426 / 327 | symptom of long methods |
 | Medium | Feature Envy | 8 | behaviour sits away from its data |
-| Medium | Shotgun surgery (candidate) | 1 pair | `upload/local.py` and `s3.py` change together |
+| Medium | Shotgun Surgery (candidates) | 7 files | changes drag along 3–6 other product files in 2–4 packages (`output/shotgun_surgery.csv`) |
 | Low | Dead code (candidates) | 255 | unverified; Django uses dynamic references |
 | Low | Missing docstring | 14,829 | style |
 | Excluded | `import-error` | 4,944 | analysis environment artifact |
@@ -109,6 +109,6 @@ shows and that pylint's 524 cyclic-import messages point to (§3).
 1. `apply_event` in `events.py` is the most complex function (cognitive 955, CCN 368) in a file changed in 97 commits. Common limits for cognitive complexity are around 15.
 2. Architecture: `zerver/` is one coupled block; layering is violated (Import-linter) and 524 cyclic imports confirm it. Refactoring candidates: the `lib ↔ actions` boundary, and webhook views that embed full message parsers.
 3. Size and complexity: medians are healthy; risk is concentrated in a short tail (top-10 functions, 9 product god classes).
-4. Change history: the event and stream subsystems change often together with their tests; `local.py`/`s3.py` lockstep is a shotgun-surgery candidate; ownership risk is analysed in `REPORT_STAGE2.md`.
+4. Change history: the event and stream subsystems change often together with their tests; the channel (stream) feature is the main Shotgun Surgery cluster (`types.py`, `subscription_info.py`, `models/streams.py`, `actions/streams.py` change together with `lib/streams.py` and `views/streams.py`), and `local.py`/`s3.py` change in lockstep; ownership risk is analysed in `REPORT_STAGE2.md`.
 
 *Limitations: shallow clone (24 months); pylint without Zulip's runtime deps (import-error artifact); DIT/CBO ignore external Django bases; PyDriller run (2.12) could not be used for per-file churn because its `modified_files` exposes basenames only, not paths (a library limitation; the script is fixed for future runs). Evolution metrics come from `git log`.*

@@ -1,0 +1,8 @@
+file,n_commits,partners,partner_dirs,partner_files
+zerver/lib/types.py,40,6,4,"zerver/lib/streams.py (21, 52%)|zerver/actions/streams.py (21, 52%)|zerver/lib/subscription_info.py (21, 52%)|zerver/models/streams.py (19, 48%)|zerver/lib/event_types.py (18, 45%)|zerver/views/streams.py (14, 35%)"
+zerver/lib/subscription_info.py,45,5,4,"zerver/lib/streams.py (30, 67%)|zerver/actions/streams.py (24, 53%)|zerver/lib/types.py (21, 47%)|zerver/models/streams.py (20, 44%)|zerver/views/streams.py (19, 42%)"
+zerver/models/streams.py,40,5,3,"zerver/lib/streams.py (29, 72%)|zerver/actions/streams.py (21, 52%)|zerver/lib/subscription_info.py (20, 50%)|zerver/lib/types.py (19, 48%)|zerver/views/streams.py (17, 42%)"
+zerver/actions/streams.py,75,3,2,"zerver/lib/streams.py (38, 51%)|zerver/views/streams.py (29, 39%)|zerver/lib/subscription_info.py (24, 32%)"
+zerver/lib/bulk_create.py,12,3,2,"zilencer/management/commands/populate_db.py (6, 50%)|zerver/lib/streams.py (6, 50%)|zerver/lib/import_realm.py (5, 42%)"
+zerver/tornado/django_api.py,12,3,2,"zerver/tornado/event_queue.py (7, 58%)|zerver/tornado/views.py (7, 58%)|zerver/lib/events.py (6, 50%)"
+zerver/tornado/views.py,10,3,2,"zerver/tornado/event_queue.py (8, 80%)|zerver/tornado/django_api.py (7, 70%)|zerver/lib/events.py (6, 60%)"

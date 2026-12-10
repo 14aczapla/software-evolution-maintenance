@@ -1,0 +1,17 @@
+# versions used for the audit
+radon==6.0.1
+lizard==1.26.0
+pylint==4.1.4
+astroid==4.3.4
+ruff==0.17.5
+vulture==2.16
+pydriller==2.12
+pydeps==3.0.9
+import-linter==2.16
+pygount==3.2.0
+xenon==0.9.3
+mccabe==0.7.0
+flake8==7.5.0
+networkx==3.7
+pandas==3.1.1
+matplotlib==3.11.2

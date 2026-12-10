@@ -9,6 +9,7 @@
 \newcolumntype{L}{>{\raggedright\arraybackslash}X}
 \newcommand{\f}[1]{\texttt{#1}}
 \setlist{nosep,leftmargin=*}
+\setlength{\emergencystretch}{2em}
 
 % tabularx must be called as \tabularx/\endtabularx inside a new environment
 \newenvironment{card}[1]{%
@@ -16,7 +17,7 @@
   {\bottomrule\endtabularx}
 
 \title{System Maintainability Audit \& Refactoring Plan:\\ Zulip (Python)}
-\author{Group SEM-1}
+\author{Alicja Czapla and Kinga Pro\'{s}niewska}
 \date{December 2026}
 
 \begin{document}
@@ -41,8 +42,8 @@ The recommended order is \f{events.py}, \f{stripe.py}, \f{registration.py}, \f{b
 \begin{tabularx}{\linewidth}{@{}p{3.6cm}L@{}}
 \toprule
 Repository & \url{https://github.com/zulip/zulip}, branch \f{main} \\
-Analysed commit & \f{0d59088} (2026-11-14) \\
-Commit range & 2024-11-15 to 2026-11-14 (24 months, 10,690 commits; 3,069 touch in-scope Python) \\
+Analysed commit & \f{0d59088c1d4d1741e6ec17074f0ede4d0c467044} (2026-11-14) \\
+Commit range & \f{eec9b8e..0d59088}, i.e.\ 2024-11-15 to 2026-11-14 (24 months, 10,690 commits; 3,069 touch in-scope Python). \f{eec9b8e} is the shallow-clone boundary commit and is excluded. \\
 Scope & \f{zerver}, \f{zproject}, \f{zilencer}, \f{analytics}, \f{confirmation}, \f{corporate} \\
 Size & 1,973 Python files, 329,889 SLOC, 13,384 functions, 2,920 classes \\
 Audit code and data & \url{https://github.com/14aczapla/software-evolution-maintenance}, folder \f{task2\_maintainability\_audit} \\
@@ -50,15 +51,15 @@ Audit code and data & \url{https://github.com/14aczapla/software-evolution-maint
 \end{tabularx}
 
 \subsection*{Tools}
-\begin{tabularx}{\linewidth}{@{}p{4.2cm}L@{}}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.2cm}L@{}}
 \toprule
 Purpose & Tool and configuration \\
 \midrule
-Size & radon raw, pygount; SLOC via Python \f{tokenize} \\
-Complexity & lizard 1.26 with \f{-Ecognitive}; radon cc / hal; xenon; flake8-mccabe \\
-Coupling, dependencies & pydeps, pyreverse, import-linter (3 forbidden contracts); DIT/CBO by an AST script over in-repo classes \\
-Smells & pylint 4 (default rules plus duplicate-code), ruff, vulture; Feature Envy by an AST script \\
-Evolution & \f{git log} on a clone made with \f{--shallow-since=2024-11-15}; boundary commit excluded, \f{.mailmap} applied, renames not followed \\
+Size & radon 6.0.1 (raw), pygount 3.2.0; SLOC via Python \f{tokenize} \\
+Complexity & lizard 1.26.0 with \f{-Ecognitive}; radon 6.0.1 (cc, hal); xenon 0.9.3; mccabe 0.7.0 \\
+Coupling, dependencies & pydeps 3.0.9 (\f{zerver}, \f{zproject}), pyreverse (pylint 4.1.4), import-linter 2.16 (4 contracts); DIT/CBO by an AST script \\
+Smells & pylint 4.1.4 (default checkers), ruff 0.17.5 (complexity and design rules: C901, PLR, ARG), vulture 2.16 (dead code); Feature Envy and Shotgun Surgery by scripts \\
+Evolution & \f{git log} since 2024-11-15 on a shallow clone; boundary commit excluded, \f{.mailmap} applied, renames not followed \\
 \bottomrule
 \end{tabularx}
 
@@ -74,18 +75,52 @@ Evolution & \f{git log} on a clone made with \f{--shallow-since=2024-11-15}; bou
 \subsection*{Limitations}
 pylint ran without Zulip's runtime dependencies, so 4,944 \f{import-error} messages are environment artefacts. Test coverage comes from Zulip's own coverage-enforcement configuration, not from running the suite, which needs PostgreSQL. Ownership counts commits, not surviving lines.
 
+\section{Key Metrics (Stage 1)}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.6cm}L@{}}
+\toprule
+Dimension & Result \\
+\midrule
+Size (Task 1.1) & 1,973 files, 329,889 SLOC, 13,384 functions, 2,920 classes \\
+Complexity (Task 1.1) & Median cyclomatic 1, median cognitive 0; 340 functions above cyclomatic 10. Maximum: \f{apply\_event} (cyclomatic 368, cognitive 955) \\
+Inheritance and coupling (Task 1.1) & DIT median 0, max 5 (229 classes at DIT $\geq$ 3, mostly test-case hierarchies). CBO median 2, max 55--56 (the upload destination classes in \f{import\_realm.py}) \\
+Halstead (Task 1.1) & Highest effort: \f{corporate/lib/stripe.py} (478,271), \f{zerver/lib/markdown/\_\_init\_\_.py} (133,013), \f{zerver/lib/events.py} (123,353) \\
+Smells (Task 1.2) & pylint 33,834 messages, ruff 2,170, vulture 255; design smells in Figure~\ref{fig:smells} and Table~\ref{tab:smells} \\
+Churn (Task 1.3) & 1,046 in-scope files changed; most changed: \f{zerver/tests/test\_subs.py} (163 commits), \f{zerver/lib/integrations.py} (134) \\
+Ownership (Task 1.3) & Median 1 author per file (max 27); 561 of 1,046 files have a main author with $\geq$ 80\% of commits, mostly small files with few commits; 246 contributors in total \\
+Temporal coupling (Task 1.3) & 20,450 co-changing file pairs (\f{output/cochange\_pairs.csv}); 7 pairs exceed 70\% shared commits in both directions (Task 2.2) \\
+\bottomrule
+\end{tabularx}
+\caption{Stage 1 metrics. Full per-file, per-class and per-function data is in \f{output/}.}
+\end{table}
+
 \section{Data Visualisations}
 
 \begin{figure}[H]
   \centering
   \includegraphics[width=0.85\linewidth]{figures/hotspot_matrix.png}
-  \caption{Hotspot matrix: change frequency (commits, 24 months) against maximum cognitive complexity per file. Point size is SLOC. Labelled points are the top five hotspots.}
+  \caption{Hotspot matrix: change frequency (commits, 24 months, log scale) against the complexity index used in the hotspot score (mean of min-max normalised max cognitive, summed cognitive and SLOC). Dashed lines are equal hotspot scores. Point size is SLOC; the top five hotspots are red. Tests and migrations are excluded.}
 \end{figure}
 
 \begin{figure}[H]
   \centering
   \includegraphics[width=0.85\linewidth]{figures/smell_distribution.png}
-  \caption{Most frequent pylint message categories. \f{import-error} is an analysis artefact, and the docstring categories are style issues.}
+  \caption{Distribution of design-relevant code smells, coloured by severity. Style messages (14,829 missing docstrings) and the 4,944 \f{import-error} analysis artefacts are left out.}\label{fig:smells}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\linewidth]{figures/ownership_distribution.png}
+  \caption{Ownership of product files with at least 5 commits: main author's share of commits and number of distinct authors. Task 2.3 applies the 80\% rule only to the 76 complex core files.}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.75\linewidth]{figures/cochange_heatmap.png}
+  \caption{Temporal coupling in the channel (stream) feature, the main Shotgun Surgery cluster. Each cell is the share of the row file's commits that also change the column file.\label{fig:cochange}}
 \end{figure}
 
 \begin{table}[H]
@@ -100,10 +135,11 @@ Long method (product code) & 156 & high \\
 Duplicated code & 783 & medium \\
 Too many locals / arguments & 426 / 327 & medium \\
 Feature Envy & 8 & medium \\
+Shotgun Surgery (candidate files) & 7 & medium \\
 Dead code (unverified candidates) & 255 & low \\
 \bottomrule
 \end{tabular}
-\caption{Design-relevant smells. Severity is our judgement of the effect on change cost.}
+\caption{Design-relevant smells. Severity is our judgement of the effect on change cost.}\label{tab:smells}
 \end{table}
 
 \begin{table}[H]
@@ -121,6 +157,8 @@ Dead code (unverified candidates) & 255 & low \\
 \end{tabular}
 \caption{Top five hotspots (Task 2.1).}
 \end{table}
+
+\paragraph{Shotgun Surgery (Task 1.2).} A product file is a candidate when at least three other product files, in at least two packages, each change in 30\% or more of its commits (at least 5 shared). Seven files qualify (\f{output/shotgun\_surgery.csv}). Four of them belong to one feature: a change to channels (streams) touches \f{lib/types.py}, \f{lib/subscription\_info.py}, \f{models/streams.py} and \f{actions/streams.py} together with \f{lib/streams.py} and \f{views/streams.py}. The code is split by technical layer, so one channel property is spread over up to six files. The other candidates are the Tornado event pair (\f{tornado/views.py}, \f{django\_api.py}, with \f{event\_queue.py}) and \f{bulk\_create.py}.
 
 \paragraph{Logical coupling (Task 2.2).} Seven file pairs exceed 70\% shared commits. Three import each other and three are code with its own tests. The one remaining production pair is \f{upload/local.py} and \f{upload/s3.py} (19 shared commits, 90.5\% / 76.0\%). Both implement \f{ZulipUploadBackend}, so an interface change has to be repeated in each. pylint finds no copied code between them.
 
@@ -170,9 +208,10 @@ Risk & \textbf{High.} File exempt from the coverage rule; 43 tests in \f{test\_i
 \begin{table}[H]
 \centering
 \small
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}rlrrrlll@{}}
 \toprule
-\# & File & Commits & Last 6 mo. & Fixes & Coverage & Impact & Risk \\
+\# & File & Commits & Last 6 mo. & Fixes & Coverage$^{*}$ & Impact & Risk \\
 \midrule
 1 & \f{events.py} & 97 & 8 & 4\% & enforced & high & low \\
 2 & \f{stripe.py} & 113 & 16 & 18\% & enforced, 99 pragmas & high & medium-high \\
@@ -181,7 +220,7 @@ Risk & \textbf{High.} File exempt from the coverage rule; 43 tests in \f{test\_i
 5 & \f{import\_realm.py} & 69 & 11 & 12\% & not enforced & medium & high \\
 \bottomrule
 \end{tabular}
-\caption{Ranking by impact (churn, recent churn, fix ratio) against cost and risk (coverage, test co-change, size).}
+\caption{Ranking by impact (churn, recent churn, fix ratio) against cost and risk (coverage, test co-change, size). $^{*}$Coverage is a proxy: whether Zulip's CI enforces 100\% line coverage for the file, plus its \f{nocoverage} pragmas; the suite was not run (it needs PostgreSQL).}
 \end{table}
 
 \paragraph{Why this order.} \f{events.py} receives every new feature and is the most complex code, yet its tests are the strongest, so it gives the most value per unit of risk. \f{stripe.py} slows the team most (most commits, highest fix ratio), but its higher risk calls for smaller steps. \f{registration.py} is currently the most active file. \f{backends.py} is mostly an organisation problem: cheap but with less payoff. \f{import\_realm.py} needs tests before it can be changed safely.
@@ -203,9 +242,5 @@ Risk & \textbf{High.} File exempt from the coverage rule; 43 tests in \f{test\_i
   \item Rebuild \f{import\_realm} as an ordered pipeline over an \f{ImportContext}.
   \item Restore layering: remove the \f{zerver.lib} $\rightarrow$ \f{zerver.actions} imports and enforce the contracts with import-linter in CI.
 \end{enumerate}
-
-\appendix
-\section{Detailed stage reports}
-The repository linked in Section 2 contains \f{REPORT\_STAGE1.md} (data collection), \f{REPORT\_STAGE2.md} (hotspots, coupling, ownership), \f{REPORT\_STAGE3.md} (full diagnostic cards) and all scripts and CSV outputs.
 
 \end{document}
